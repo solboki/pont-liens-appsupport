@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+"""Relais de liens AppSupport -> boîte de choix Sailfish.
+
+AppSupport ouvre les liens des applications Android en appelant directement
+org.sailfishos.browser.ui.openUrl(as). Ce service expose la même méthode sous
+un autre nom et transmet chaque adresse à org.sailfishos.fileservice.openUrl(s),
+le service de Lipstick qui applique le choix d'application du système.
+Il est démarré à la demande par D-Bus et s'arrête après une minute d'inactivité.
+"""
+import dbus
+import dbus.service
+import dbus.mainloop.glib
+from gi.repository import GLib
+
+NOM = "fr.solodki.PontLiens"
+DELAI_INACTIVITE_S = 60
+
+
+class Pont(dbus.service.Object):
+    def __init__(self, bus, boucle):
+        super().__init__(bus, "/")
+        self._bus = bus
+        self._boucle = boucle
+        self._minuterie = None
+        self._rearmer()
+
+    def _rearmer(self):
+        if self._minuterie is not None:
+            GLib.source_remove(self._minuterie)
+        self._minuterie = GLib.timeout_add_seconds(DELAI_INACTIVITE_S, self._quitter)
+
+    def _quitter(self):
+        self._boucle.quit()
+        return False
+
+    @dbus.service.method(NOM, in_signature="as", out_signature="")
+    def openUrl(self, adresses):
+        self._rearmer()
+        service = dbus.Interface(
+            self._bus.get_object("org.sailfishos.fileservice", "/"),
+            "org.sailfishos.fileservice",
+        )
+        for adresse in adresses:
+            if adresse:
+                service.openUrl(str(adresse))
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    nom = dbus.service.BusName(NOM, bus, do_not_queue=True)  # noqa: F841
+    boucle = GLib.MainLoop()
+    Pont(bus, boucle)
+    boucle.run()
+
+
+if __name__ == "__main__":
+    main()
