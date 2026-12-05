@@ -7,7 +7,7 @@ BuildArch:  noarch
 URL:        https://github.com/solboki/pont-liens-appsupport
 Source0:    %{name}-%{version}.tar.gz
 Requires:   python3-base
-Requires:   dbus-python3
+Requires:   python3-dbus
 Requires:   python3-gobject
 
 %description
@@ -19,13 +19,13 @@ so any installed native browser can be picked.
 %setup -q
 
 %install
-install -D -m 0755 pont-liens %{buildroot}%{_libexecdir}/%{name}/pont-liens
-install -D -m 0644 fr.solodki.PontLiens.service %{buildroot}%{_datadir}/dbus-1/services/fr.solodki.PontLiens.service
-install -D -m 0644 96-pont-liens.conf %{buildroot}%{_sysconfdir}/appsupport.conf.d/96-pont-liens.conf
+install -D -m 0755 pont-liens %{buildroot}/usr/libexec/%{name}/pont-liens
+install -D -m 0644 fr.solodki.PontLiens.service %{buildroot}/usr/share/dbus-1/services/fr.solodki.PontLiens.service
+install -D -m 0644 96-pont-liens.conf %{buildroot}/etc/appsupport.conf.d/96-pont-liens.conf
 
 %files
 %license LICENSE
 %doc README.md
-%{_libexecdir}/%{name}/pont-liens
-%{_datadir}/dbus-1/services/fr.solodki.PontLiens.service
-%config %{_sysconfdir}/appsupport.conf.d/96-pont-liens.conf
+/usr/libexec/%{name}/pont-liens
+/usr/share/dbus-1/services/fr.solodki.PontLiens.service
+%config /etc/appsupport.conf.d/96-pont-liens.conf

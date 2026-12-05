@@ -1,0 +1,59 @@
+# Construit le RPM (noarch) à chaque poussée sur main et sur demande.
+# Une étiquette vX.Y.Z publie en plus le paquet dans une Release GitHub.
+name: Build RPM
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rpmbuild
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      # Hors étiquette, le numéro d'exécution va dans la Release du paquet
+      # pour ne pas confondre un essai avec une version publiée.
+      - name: Mark test builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: sed -i "s/^Release:.*/Release:    0.ci${{ github.run_number }}/" rpm/pont-liens-appsupport.spec
+
+      - name: Check that the tag matches the spec version
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version=$(awk '/^Version:/ {print $2}' rpm/pont-liens-appsupport.spec)
+          test "v${version}" = "${GITHUB_REF_NAME}"
+
+      - name: Build
+        run: |
+          version=$(awk '/^Version:/ {print $2}' rpm/pont-liens-appsupport.spec)
+          mkdir -p "$HOME/rpmbuild/SOURCES"
+          git archive --prefix="pont-liens-appsupport-${version}/" \
+            -o "$HOME/rpmbuild/SOURCES/pont-liens-appsupport-${version}.tar.gz" HEAD
+          # --nodeps : les dépendances visées sont celles de Sailfish OS, pas d'Ubuntu
+          rpmbuild -bb --nodeps rpm/pont-liens-appsupport.spec
+          mkdir -p RPMS && cp "$HOME"/rpmbuild/RPMS/noarch/*.rpm RPMS/
+          rpm -qpi RPMS/*.rpm
+          rpm -qpl RPMS/*.rpm
+          rpm -qpR RPMS/*.rpm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pont-liens-appsupport-rpm-run${{ github.run_number }}
+          path: RPMS/*.rpm
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" RPMS/*.rpm --title "$GITHUB_REF_NAME" --generate-notes
