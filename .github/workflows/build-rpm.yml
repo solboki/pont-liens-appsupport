@@ -25,7 +25,8 @@ jobs:
       # pour ne pas confondre un essai avec une version publiée.
       - name: Mark test builds
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        run: sed -i "s/^Release:.*/Release:    0.ci${{ github.run_number }}/" rpm/pont-liens-appsupport.spec
+        run: |
+          sed -i "s/^Release:.*/Release:    0.ci${{ github.run_number }}/" rpm/pont-liens-appsupport.spec
 
       - name: Check that the tag matches the spec version
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
